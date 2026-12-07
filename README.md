@@ -5,7 +5,7 @@
 **Put your Godot game on a real iPhone from Windows or Linux. No Mac. No Xcode. One command.**
 
 [![CI](https://github.com/cuneydi33/macless/actions/workflows/ci.yml/badge.svg)](https://github.com/cuneydi33/macless/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/macless.svg)](https://pypi.org/project/macless/)
+[![Release](https://img.shields.io/github/v/release/cuneydi33/macless?filter=v*)](https://github.com/cuneydi33/macless/releases)
 [![Godot 4](https://img.shields.io/badge/Godot-4.x-478cbf.svg)](https://godotengine.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -27,7 +27,7 @@ developer account, and installs it over USB. The first run takes a minute; after
 editor to your phone in **about 25 seconds**.
 
 ```powershell
-pip install macless
+pip install git+https://github.com/cuneydi33/macless
 macless setup      # once: connect your Apple developer account
 macless init       # once per game
 macless run        # every time: export → sign → install → launch
@@ -96,7 +96,7 @@ Apple software is needed beyond the USB driver. More: [docs/how-it-works.md](doc
 **1. Install**
 
 ```powershell
-pip install macless
+pip install git+https://github.com/cuneydi33/macless
 npm install -g go-ios
 ```
 

@@ -1,10 +1,14 @@
-# Publishes macless to PyPI when a version tag (v0.1.0 ...) is pushed. Uses PyPI trusted publishing: add this
-# repository as a trusted publisher of the `macless` project on pypi.org once (no token needed).
-name: Release
+# Publishes a version to PyPI. Run it by hand (Actions -> Release to PyPI -> Run workflow) once the version's
+# GitHub release exists. Uses PyPI trusted publishing: add this repository as a trusted publisher of the
+# `macless` project on pypi.org once (workflow release.yml, environment pypi); no token needed.
+name: Release to PyPI
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version tag to publish (v0.1.0)
+        required: true
 
 jobs:
   pypi:
@@ -12,16 +16,13 @@ jobs:
     environment: pypi
     permissions:
       id-token: write
-      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install build
       - run: python -m build
       - uses: pypa/gh-action-pypi-publish@release/v1
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "macless ${GITHUB_REF_NAME#v}" --generate-notes
