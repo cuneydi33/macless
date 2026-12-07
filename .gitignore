@@ -23,3 +23,6 @@ macless.toml
 *.p12
 *.mobileprovision
 *.pass
+
+# Launch notes (not published)
+launch/
