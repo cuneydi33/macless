@@ -1,0 +1,19 @@
+; The project the macless app shell is exported from. It holds nothing but settings: every game brings its own
+; pack, name, icon and colours when macless puts it on a phone.
+
+config_version=5
+
+[application]
+
+config/name="MaclessShell"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://blank.png"
+boot_splash/show_image=false
+; macless repaints the launch screen with each game's colour; this one is only a placeholder.
+boot_splash/bg_color=Color(0.123, 0.456, 0.789, 1)
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true

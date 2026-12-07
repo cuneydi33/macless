@@ -1,0 +1,13 @@
+name: Godot version request
+description: There's no prebuilt app shell for my Godot version
+title: "Shell for Godot <version>"
+labels: [shell]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Godot version
+      description: As Godot names its releases (Help → About shows it).
+      placeholder: 4.7.2-stable
+    validations:
+      required: true

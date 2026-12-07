@@ -1,0 +1,33 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Please remove anything private (bundle IDs and device names are fine to keep).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `macless doctor`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: verbose
+    attributes:
+      label: The failing command, run with `-v`
+      render: text
+  - type: input
+    id: setup
+    attributes:
+      label: Computer, iPhone and Godot
+      placeholder: Windows 11, iPhone 15 on iOS 18.2, Godot 4.7.2-stable
+    validations:
+      required: true

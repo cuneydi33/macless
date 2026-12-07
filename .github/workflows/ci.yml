@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+      - name: The CLI starts
+        run: |
+          macless --version
+          macless --help
+
+  # The real thing, minus the phone: export the example's pack with Godot and assemble an .ipa around a stand-in shell.
+  example:
+    runs-on: ubuntu-latest
+    env:
+      GODOT: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Godot
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          echo "MACLESS_GODOT=/tmp/godot/Godot_v${GODOT}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: init + pack + ipa
+        working-directory: examples/hello
+        run: |
+          macless init --bundle-id dev.macless.hello --yes
+          macless pack -v
+          python ../../tests/make_fake_shell.py /tmp/FakeShell.app
+          macless ipa --shell /tmp/FakeShell.app --no-pack -o /tmp/hello.ipa
+          unzip -l /tmp/hello.ipa

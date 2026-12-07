@@ -1,0 +1,126 @@
+# Builds the macless app shell for one Godot version: Godot's official iOS engine, compiled into an unsigned app,
+# published as the release `shell-<version>` that `macless run` downloads. Run it from the Actions tab
+# (App shell -> Run workflow) or: gh workflow run shell.yml -f godot=4.7.2-stable
+#
+# Linux exports the Xcode project (any OS can); macOS only compiles it. Nothing here is signed: every user signs the
+# app on their own computer with their own Apple account.
+name: App shell
+
+on:
+  workflow_dispatch:
+    inputs:
+      godot:
+        description: Godot version, as in its release name (4.7.2-stable, 4.6-beta1 ...)
+        required: true
+      xcode:
+        description: Xcode major version (Godot 4.7 needs 26)
+        default: "26"
+      runner:
+        description: macOS runner image
+        default: macos-26
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    name: Export the Xcode project
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot ${{ inputs.godot }} and its export templates
+        env:
+          GODOT: ${{ inputs.godot }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT}"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT}_linux.x86_64 /tmp/godot/godot
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT}_export_templates.tpz"
+          dir="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$dir"
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates/* "$dir/"
+          /tmp/godot/godot --version
+
+      - name: Export
+        run: |
+          set -euo pipefail
+          /tmp/godot/godot --headless --path shell/project --import
+          mkdir -p build
+          /tmp/godot/godot --headless --path shell/project --export-release iOS "$PWD/build/MaclessShell.ipa" 2>&1 | tee export.log
+          test -d build/MaclessShell.xcodeproj
+          # tar keeps the xcframeworks' symlinks.
+          tar -C build -czf xcode-project.tgz .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-project
+          path: xcode-project.tgz
+          retention-days: 1
+
+  build:
+    name: Compile and publish
+    needs: export
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+
+      - name: Select Xcode ${{ inputs.xcode }}
+        env:
+          XCODE: ${{ inputs.xcode }}
+        run: |
+          x=$(ls -d /Applications/Xcode_${XCODE}*.app 2>/dev/null | sort -V | tail -n 1)
+          test -n "$x" || { echo "No Xcode $XCODE on this runner:"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+
+      - name: Archive (unsigned)
+        run: |
+          set -euo pipefail
+          mkdir project && tar -xzf xcode-project.tgz -C project
+          xcodebuild -project project/MaclessShell.xcodeproj -scheme MaclessShell -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MaclessShell.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 40
+          ls -la "$RUNNER_TEMP/MaclessShell.xcarchive/Products/Applications/MaclessShell.app"
+
+      - name: Package
+        env:
+          GODOT: ${{ inputs.godot }}
+        run: |
+          set -euo pipefail
+          apps="$RUNNER_TEMP/MaclessShell.xcarchive/Products/Applications"
+          cat > "$apps/shell.json" <<EOF
+          {
+            "godot": "${GODOT}",
+            "executable": "MaclessShell",
+            "xcode": "$(xcodebuild -version | head -n 1)",
+            "built": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "commit": "${GITHUB_SHA}"
+          }
+          EOF
+          cd "$apps"
+          # No game pack inside: every game brings its own.
+          zip -qry "$GITHUB_WORKSPACE/macless-shell-${GODOT}.zip" MaclessShell.app shell.json -x '*.pck'
+          cd "$GITHUB_WORKSPACE"
+          shasum -a 256 "macless-shell-${GODOT}.zip" | tee "macless-shell-${GODOT}.zip.sha256"
+          ls -l macless-shell-*
+
+      - name: Publish the release shell-${{ inputs.godot }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GODOT: ${{ inputs.godot }}
+        run: |
+          set -euo pipefail
+          tag="shell-${GODOT}"
+          notes="The Godot ${GODOT} iOS engine as an unsigned app, built from Godot's official export templates by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). \`macless run\` downloads it by itself; you never need to touch this page."
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "App shell: Godot ${GODOT}" --notes "$notes" --latest=false
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber \
+            "macless-shell-${GODOT}.zip" "macless-shell-${GODOT}.zip.sha256"
